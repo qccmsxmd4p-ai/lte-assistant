@@ -3,10 +3,13 @@
 import re
 import json
 from datetime import datetime
+from lte_assistant.analytics import Analytics
 
 
 class LTEAssistant:
     def __init__(self):
+        # Initialize analytics
+        self.analytics = Analytics()
         # Base de connaissances sur l'architecture LTE
         self.architecture_lte = {
             "eutran": {
@@ -922,31 +925,42 @@ Vous pouvez me poser des questions plus spécifiques sur n'importe lequel de ces
         """Traite la requête de l'utilisateur et génère une réponse"""
         # Enregistrer la question dans l'historique
         self.conversation_history.append({"user": query, "timestamp": datetime.now().strftime("%H:%M:%S")})
-        
+
         # Normaliser et extraire les entités
         entities = self.extract_entities(query)
+
+        # Determine response type for analytics
+        response_type = "general"
         
         # Traiter les salutations et au revoir
         normalized_query = self.normalize_text(query)
         if re.search(r"\b(bonjour|salut|salam|hello|hi|hey)\b", normalized_query):
             response = "Bonjour! Je suis votre assistant LTE. Comment puis-je vous aider aujourd'hui?"
+            response_type = "greeting"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         if re.search(r"\b(au revoir|adieu|bye|salut|a\+|ciao)\b", normalized_query):
             response = "Au revoir! N'hésitez pas à revenir si vous avez d'autres questions sur le LTE."
+            response_type = "farewell"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         # Traiter les demandes d'aide ou d'informations générales
         if "aide" in normalized_query or "help" in normalized_query or (not any([entities[key] for key in entities if key != "element_specifique"])):
             response = self.get_general_info()
+            response_type = "help"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         # Traiter les comparaisons
         if entities["comparaison"]:
             response = self.compare_technologies(query)
+            response_type = "comparison"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
         
@@ -954,7 +968,8 @@ Vous pouvez me poser des questions plus spécifiques sur n'importe lequel de ces
         if entities["element_specifique"]:
             element_type = entities["element_specifique"]["type"]
             element_id = entities["element_specifique"]["id"]
-            
+            response_type = f"specific_{element_type}"
+
             if element_type == "architecture":
                 response = self.get_architecture_info(element_id)
             elif element_type == "interfaces":
@@ -965,43 +980,58 @@ Vous pouvez me poser des questions plus spécifiques sur n'importe lequel de ces
                 response = self.get_technique_acces_info(element_id)
             elif element_type == "concepts":
                 response = self.get_concept_info(element_id)
-            
+
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
         
         # Traiter les catégories générales
         if entities["architecture"]:
             response = self.get_architecture_info()
+            response_type = "architecture"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         if entities["interfaces"]:
             response = self.get_interface_info()
+            response_type = "interfaces"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         if entities["frequences"]:
             response = self.get_frequence_info()
+            response_type = "frequences"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         if entities["techniques_acces"]:
             response = self.get_technique_acces_info()
+            response_type = "techniques_acces"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         if entities["concepts"]:
             response = self.get_concept_info()
+            response_type = "concepts"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         if entities["performances"]:
             response = self.get_performance_info()
+            response_type = "performances"
+            self.analytics.log_query(query, response_type, entities)
             self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
             return response
-        
+
         # Réponse par défaut
         response = "Je ne suis pas sûr de comprendre votre question. Pourriez-vous la reformuler ou préciser sur quel aspect du LTE vous souhaitez des informations? (architecture, interfaces, fréquences, techniques d'accès, etc.)"
+        response_type = "unknown"
+        self.analytics.log_query(query, response_type, entities)
         self.conversation_history.append({"bot": response, "timestamp": datetime.now().strftime("%H:%M:%S")})
         return response
     
